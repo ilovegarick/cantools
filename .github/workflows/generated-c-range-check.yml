@@ -1,0 +1,37 @@
+name: Generated C range check
+
+on:
+  push:
+    branches:
+      - test/generated-c-range-check
+    paths:
+      - .github/workflows/generated-c-range-check.yml
+      - tests/cantools-range-check.c
+      - tests/files/dbc/is_in_phys_range.dbc
+      - src/cantools/**
+
+permissions:
+  contents: read
+
+jobs:
+  range-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install cantools
+        run: python -m pip install .
+      - name: Generate, compile, and run the C99 assertions
+        shell: bash
+        run: |
+          build_dir=$(mktemp -d)
+          python -m cantools generate_c_source -o "$build_dir" tests/files/dbc/is_in_phys_range.dbc
+          cc -std=c99 -I"$build_dir" tests/cantools-range-check.c "$build_dir/is_in_phys_range.c" -o "$build_dir/range-check"
+          "$build_dir/range-check"
+          echo "All four generated C range assertions passed."
